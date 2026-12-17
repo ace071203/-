@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 스피드러너</title>
+<meta name="claude:search" content="강화학습(Q-learning) AI가 작은 플랫포머 맵을 수천 번 달리며 스스로 최단 프레임 기록을 깨는 TAS 스타일 실험실입니다. 학습을 켜고 기록이 줄어드는 과정, 최고기록 리플레이와 프레임별 입력 기록, AI가 칸마다 예상하는 남은 프레임 지도를 볼 수 있고 직접 플레이해서 AI와 겨룰 수도 있어요. 일부러 심어 둔 바닥 뚫기 버그를 AI가 찾아내는지 확인하는 스피드런, 머신러닝 게임 데모입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f3a40;--deep:#0a2a2f;--panel:#145059;--line:#2a6b72;--ink:#fbefe0;--mute:#b5d3cf;--coral:#ff6a3d;--teal:#58e6cf;--cream:#fff3e2}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Do Hyeon","Noto Sans KR",sans-serif;font-weight:400;line-height:1.05}
+h1{font-size:clamp(36px,6vw,52px);margin:0}
+h2{font-size:clamp(26px,3.4vw,34px);margin:0 0 14px}
+h3{font-size:22px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{padding-bottom:18px}
+.top p{color:var(--mute);margin-top:10px;font-size:17px}
+.stage{padding-top:8px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr);max-width:calc(1240px + 10vw);margin:0 auto}
+@media(min-width:960px){.stage{grid-template-columns:minmax(0,1fr) 320px;align-items:start}}
+.screen{position:relative;border-radius:14px;overflow:hidden;background:#ffb27a;box-shadow:0 0 0 6px var(--deep),0 18px 40px rgba(0,0,0,.35)}
+canvas{display:block;width:100%;aspect-ratio:32/20;touch-action:manipulation}
+.hud{position:absolute;left:10px;top:8px;right:10px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.tag{background:rgba(10,42,47,.82);color:var(--cream);border-radius:8px;padding:3px 10px;font-size:14px}
+.tag.hot{background:var(--coral);color:#fff}
+.banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(10,42,47,.9);color:var(--cream);padding:12px 20px;border-radius:12px;font:28px/1.1 "Do Hyeon",sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
+.banner.on{opacity:1}
+.banner small{display:block;font:14px/1.5 "Noto Sans KR",sans-serif;color:var(--mute);margin-top:4px}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--teal)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default;border-color:var(--line)}
+button.primary{background:var(--coral);border-color:var(--coral);color:#fff;font-weight:700}
+button.primary:hover{border-color:var(--cream)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.seg{display:flex;border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed=true]{background:var(--teal);color:var(--deep);font-weight:700}
+.pad{display:flex;gap:10px;margin-top:12px}
+.pad[hidden]{display:none}
+.pad button{flex:1;min-height:60px;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pad .jump{flex:1.4;background:var(--coral);border-color:var(--coral);color:#fff}
+.side{display:grid;gap:18px}
+.card{background:var(--deep);border-radius:14px;padding:18px}
+.rows{display:grid;gap:12px}
+.row .lab{display:flex;justify-content:space-between;gap:8px;font-size:15px;color:var(--mute)}
+.row .lab b{font:26px/1 "Do Hyeon",sans-serif;color:var(--ink);font-weight:400}
+.row.ai .lab b{color:var(--coral)}
+.bar{height:10px;border-radius:5px;background:rgba(255,255,255,.08);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px;background:var(--mute);width:0;transition:width .3s}
+.row.ai .bar i{background:var(--coral)}
+.row.opt .bar i{background:var(--teal)}
+.hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+.stats{display:flex;gap:18px;flex-wrap:wrap}
+.stats div{font-size:14px;color:var(--mute)}
+.stats b{display:block;font:30px/1.05 "Do Hyeon",sans-serif;color:var(--ink);font-weight:400}
+.sw{display:flex;gap:12px;align-items:flex-start;cursor:pointer;padding:6px 0}
+.sw input{width:22px;height:22px;margin-top:2px;accent-color:var(--coral);flex:none}
+.sw span small{display:block;color:var(--mute);font-size:13px}
+.sl{display:grid;gap:4px;margin-top:10px}
+.sl label{display:flex;justify-content:space-between;font-size:15px}
+.sl input{width:100%;accent-color:var(--teal);height:28px}
+.sl small{color:var(--mute);font-size:13px}
+.deep{background:var(--deep)}
+.two{display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips span{min-width:34px;text-align:center;padding:3px 5px;border-radius:6px;background:var(--panel);font-size:14px;line-height:1.4}
+.chips span.j{background:#5b3a2c;color:#ffd7c4}
+.chips span.now{background:var(--coral);color:#fff}
+.chips .f{background:transparent;color:var(--mute);min-width:0;font-size:13px}
+.empty{color:var(--mute);font-size:15px}
+.log{display:grid;gap:8px}
+.log .r{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:14px;color:var(--mute)}
+.log .r .bar{margin:0;height:14px}
+.log .r .bar i{background:var(--teal)}
+.log .r.clip .bar i{background:var(--coral)}
+.log .r b{color:var(--ink);font:20px/1 "Do Hyeon",sans-serif;font-weight:400;text-align:right}
+.loop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 20px;padding:0;list-style:none}
+.loop li{background:var(--panel);border-radius:10px;padding:8px 12px;font-size:15px}
+.loop li b{color:var(--teal);font-weight:700}
+.loop li.arrow{background:none;padding:0;color:var(--mute)}
+.eq{background:var(--deep);border-radius:12px;padding:14px 16px;overflow-x:auto;font-size:17px;white-space:nowrap;margin:0 0 14px}
+.eq em{color:var(--coral);font-style:normal}
+.facts{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:760px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.facts p{color:var(--mute)}
+.facts p b{color:var(--ink)}
+ul.try{margin:0;padding-left:1.2em;color:var(--mute)}
+ul.try li{margin-bottom:8px}
+ul.try b{color:var(--ink)}
+a{color:var(--teal)}
+code{background:var(--panel);padding:1px 6px;border-radius:5px;font-size:.92em;overflow-wrap:anywhere}
+footer{color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){.banner,.bar i{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap">
+    <h1>AI 스피드러너</h1>
+    <p>강화학습 AI가 같은 맵을 수천 번 달리면서 스스로 최단 프레임 기록을 깹니다. 이 게임 물리엔 일부러 심어 둔 버그가 하나 있어요. AI가 그걸 찾아낼까요?</p>
+  </div>
+</header>
+
+<main class="band stage">
+  <section aria-label="게임 화면">
+    <div class="screen">
+      <canvas id="cv" aria-label="플랫포머 맵과 달리는 로봇"></canvas>
+      <div class="hud"><span class="tag" id="hudMode">대기 중</span><span class="tag" id="hudInfo">출발 → 깃발까지 최단 프레임</span></div>
+      <div class="banner" id="banner"></div>
+    </div>
+    <div class="pad" id="pad" hidden>
+      <button id="padL" aria-label="왼쪽">◀</button>
+      <button id="padR" aria-label="오른쪽">▶</button>
+      <button id="padJ" class="jump">점프</button>
+    </div>
+    <div class="controls">
+      <button id="train" class="primary">AI 학습 시작</button>
+      <div class="seg" role="group" aria-label="학습 속도">
+        <button id="spWatch" data-speed="watch" aria-pressed="false">한 판씩 보기</button>
+        <button id="spFast" data-speed="fast" aria-pressed="true">빠르게</button>
+        <button id="spTurbo" data-speed="turbo" aria-pressed="false">터보</button>
+      </div>
+      <button id="replay" disabled>최고기록 리플레이</button>
+      <button id="play">내가 해보기</button>
+      <button id="reset">AI 초기화</button>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h3>기록판</h3>
+      <div class="rows">
+        <div class="row ai"><div class="lab">AI 최고기록 <b id="recAi">–</b></div><div class="bar"><i id="barAi"></i></div></div>
+        <div class="row opt"><div class="lab">이론상 최적 (BFS) <b id="recOpt">–</b></div><div class="bar"><i id="barOpt"></i></div></div>
+        <div class="row me"><div class="lab">내 기록 <b id="recMe">–</b></div><div class="bar"><i id="barMe"></i></div></div>
+      </div>
+      <p class="hint">단위는 프레임이고, 막대가 짧을수록 빨라요. 200프레임을 넘기면 시간 초과예요.</p>
+    </div>
+    <div class="card stats">
+      <div>에피소드<b id="stEp">0</b></div>
+      <div>최근 100판 완주율<b id="stRate">0%</b></div>
+      <div>직전 판<b id="stLast">–</b></div>
+    </div>
+    <div class="card">
+      <label class="sw"><input type="checkbox" id="bug" checked><span>버그 켜기<small>낙하 속도가 최대일 때 얇은 바닥을 뚫고 지나가요. 바꾸면 AI가 처음부터 다시 배워요.</small></span></label>
+      <label class="sw"><input type="checkbox" id="heat"><span>AI 머릿속 보기<small>칸마다 AI가 예상하는 '골까지 남은 프레임'이에요. 밝은 청록일수록 가깝고, 어두운 빨강은 죽는 자리라고 믿는 칸이에요.</small></span></label>
+      <div class="sl">
+        <label for="eps">탐험률 ε <span id="epsV">0.05</span></label>
+        <input type="range" id="eps" min="0" max="0.5" step="0.01" value="0.05">
+        <small>이 확률로 아무 버튼이나 눌러 봐요.</small>
+      </div>
+      <div class="sl">
+        <label for="alpha">학습률 α <span id="alphaV">0.50</span></label>
+        <input type="range" id="alpha" min="0.05" max="1" step="0.05" value="0.5">
+        <small>새 경험을 Q표에 얼마나 크게 반영할지 정해요.</small>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<section class="band deep">
+  <div class="wrap two">
+    <div>
+      <h2>최고기록 입력 기록</h2>
+      <p class="hint" style="margin:0 0 12px">TAS 무비 파일처럼 프레임마다 누른 버튼을 적은 거예요. 리플레이하면 지금 누르는 칸에 불이 들어와요.</p>
+      <div class="chips" id="chips"><span class="empty">아직 완주한 기록이 없어요. AI 학습을 시작해 보세요.</span></div>
+    </div>
+    <div>
+      <h2>신기록 갱신 기록</h2>
+      <p class="hint" style="margin:0 0 12px">주황 막대는 바닥 뚫기 버그를 쓴 기록이에요.</p>
+      <div class="log" id="log"><span class="empty">기록이 생기면 여기에 쌓여요.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>AI는 이렇게 배워요</h2>
+    <ul class="loop">
+      <li><b>상태</b> 보기: 위치 x, y와 낙하 속도</li><li class="arrow">→</li>
+      <li><b>행동</b> 고르기: · ← → J ←J →J</li><li class="arrow">→</li>
+      <li>1프레임 진행</li><li class="arrow">→</li>
+      <li><b>보상</b> 받기: −1, 죽으면 −300</li><li class="arrow">→</li>
+      <li><b>Q표</b> 고치기</li>
+    </ul>
+    <div class="eq">Q(s, a) ← Q(s, a) + <em>α</em> · [ r + max Q(s′, ·) − Q(s, a) ]</div>
+    <div class="facts">
+      <div>
+        <h3>Q값 = 남은 프레임 수</h3>
+        <p>매 프레임 보상이 <b>−1</b>이라서 한 판의 총보상은 <b>−(걸린 프레임 수)</b>예요. 그래서 보상을 최대로 만드는 게 곧 최단 기록이고, Q(s, a)는 "여기서 이 버튼을 누르면 골까지 몇 프레임 남았나"의 음수가 돼요. 미래 보상을 깎는 할인율 γ는 1로 뒀어요. 'AI 머릿속 보기'를 켜면 이 숫자가 지도로 보여요.</p>
+      </div>
+      <div>
+        <h3>탐험은 낙관에서 나와요</h3>
+        <p>Q표를 전부 <b>0</b>으로 시작해요. 실제 기록은 항상 음수라서, 안 해 본 버튼은 늘 "해 본 것보다 좋아 보이고" AI는 저절로 새 입력을 시도해요. 이걸 <b>낙관적 초기값</b>이라고 해요. 여기에 ε 확률의 무작위 입력이 더해져요.</p>
+      </div>
+      <div>
+        <h3>버그를 찾는 이유</h3>
+        <p>AI는 '정상적인 플레이'가 뭔지 몰라요. 보상만 보니까 바닥을 뚫는 게 빠르면 그냥 뚫어요. 실제 TAS에서 벽 뚫기(클립)나 순간이동 같은 버그가 기록을 크게 줄이는 것과 같은 원리예요. 이 맵에선 버그가 없으면 최적이 77프레임, 버그가 있으면 38프레임이에요.</p>
+      </div>
+      <div>
+        <h3>BFS, 강화학습, 진짜 TAS</h3>
+        <p>이 게임은 작고 결정론적이라서 BFS로 모든 입력 조합을 다 따져 정답을 구할 수 있어요. 진짜 TAS도 세이브스테이트와 탐색 도구를 많이 써요. 강화학습은 상태가 너무 많아서 다 따질 수 없는 게임에서 진가가 나오고, 그때는 Q표 대신 신경망을 쓰는 <b>DQN</b>이나 <b>PPO</b>로 넘어가요.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band deep">
+  <div class="wrap two">
+    <div>
+      <h2>직접 실험해 볼 것</h2>
+      <ul class="try">
+        <li><b>ε를 0으로</b> 두고 초기화한 뒤 학습해 보세요. 낙관적 초기값만으로도 탐험이 되고, 이 맵에선 오히려 조금 더 빨라요. 반대로 0.3까지 올리면 한참 느려져요.</li>
+        <li><b>α를 1로</b> 올려 보세요. 이 게임은 같은 입력이면 결과가 항상 같아서, 크게 배워도 망가지지 않고 더 빨라져요.</li>
+        <li><b>버그를 끄고</b> 학습시켜 보세요. 기록이 77프레임에서 멈추고, 첫 완주까지도 훨씬 오래 걸려요.</li>
+        <li><b>직접 플레이</b>로 38프레임에 도전해 보세요. 힌트: 출발 옆 블록 위에서 뛰어내려야 해요.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>다음 단계</h2>
+      <p class="hint" style="font-size:15px">맵은 <code>engine.js</code>의 <code>LEVEL</code> 배열을 고치면 바뀌어요. <code>#</code> 바닥, <code>^</code> 가시, <code>S</code> 출발, <code>G</code> 골이에요.</p>
+      <p class="hint" style="font-size:15px">진짜 게임에 붙이려면 Python의 Gymnasium(게임을 강화학습 환경으로 감싸는 표준 도구)과 Stable-Baselines3의 PPO로 넘어가면 돼요. 화면 픽셀이 입력이 되니까 Q표 대신 신경망이 필요해요.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap">맵, 캐릭터, 버그 모두 이 페이지를 위해 만든 오리지널 게임이에요. AI는 매번 처음부터 배우니까 결과가 판마다 조금씩 달라요.</div></footer>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
