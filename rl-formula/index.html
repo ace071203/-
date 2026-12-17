@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 포뮬러 타임어택</title>
+<meta name="claude:search" content="신경망으로 운전하는 포뮬러 레이스카 수십 대가 오리지널 서킷을 동시에 달리고, 가장 빠른 차의 두뇌가 복제와 돌연변이로 다음 세대에 이어지며 랩타임을 줄여 가는 진화 학습 실험실입니다. 베스트 랩 리플레이, 속도와 페달 텔레메트리 그래프, 섹터 기록, 속도별 레이싱 라인을 볼 수 있고 AI 고스트와 직접 레이스도 할 수 있어요. 탑다운 레이싱 게임, 뉴로에볼루션, 자율주행 AI 데모입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Chakra+Petch:wght@600&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#202427;--deep:#171a1c;--panel:#2c3135;--line:#41484d;--ink:#f3f3f1;--mute:#a7afb4;--red:#e8372c;--white:#ffffff;--grass:#3f8a4a}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.05}
+h1{font-size:clamp(34px,6vw,52px);margin:0}
+h2{font-size:clamp(24px,3.2vw,32px);margin:0 0 14px}
+h3{font-size:20px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.t{font-family:"Chakra Petch",ui-monospace,monospace;font-weight:600}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{padding-bottom:16px;border-top:8px solid var(--red)}
+.top p{color:var(--mute);margin-top:10px;font-size:17px}
+.stage{padding-top:8px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr);max-width:calc(1240px + 10vw);margin:0 auto}
+@media(min-width:960px){.stage{grid-template-columns:minmax(0,1fr) 320px;align-items:start}}
+.screen{position:relative;border-radius:12px;overflow:hidden;background:var(--grass);box-shadow:0 0 0 6px var(--deep),0 18px 40px rgba(0,0,0,.4)}
+canvas{display:block;width:100%;aspect-ratio:5/3}
+.hud{position:absolute;left:10px;top:8px;right:10px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.tag{background:rgba(23,26,28,.86);color:var(--ink);border-radius:6px;padding:3px 10px;font-size:14px}
+.tag.hot{background:var(--red);color:#fff}
+.clock{position:absolute;right:10px;bottom:8px;background:rgba(23,26,28,.86);border-radius:6px;padding:2px 10px;font-size:22px;pointer-events:none}
+.banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(23,26,28,.92);border-left:6px solid var(--red);color:var(--ink);padding:12px 20px;border-radius:8px;font:26px/1.15 "Black Han Sans",sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}
+.banner.on{opacity:1}
+.banner small{display:block;font:14px/1.5 "Noto Sans KR",sans-serif;color:var(--mute);margin-top:4px}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--white)}
+button:focus-visible,input:focus-visible,svg:focus-visible{outline:3px solid var(--white);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default;border-color:var(--line)}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.seg{display:flex;border:2px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--deep);font-weight:700}
+.pad{display:grid;grid-template-columns:1fr 1fr 1.2fr 1.2fr;gap:8px;margin-top:12px}
+.pad[hidden]{display:none}
+.pad button{min-height:60px;font-size:18px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pad .gas{background:var(--ink);color:var(--deep);border-color:var(--ink);font-weight:700}
+.pad .brk{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.side{display:grid;gap:18px}
+.card{background:var(--deep);border-radius:12px;padding:18px}
+.lap{display:grid;gap:10px}
+.lap>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:var(--mute);font-size:15px}
+.lap>div>b{font-size:28px;color:var(--ink);font-weight:600;line-height:1.1}
+.lap .ai>b{color:var(--red);font-size:40px}
+.lap small{display:block;font-size:13px}
+.hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+.lap .stats{display:flex;justify-content:flex-start;gap:18px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px;margin-top:2px}
+.stats div{font-size:13px;color:var(--mute)}
+.stats b{display:block;font-size:24px;color:var(--ink);font-weight:600;line-height:1.1}
+.sw{display:flex;gap:12px;align-items:flex-start;cursor:pointer;padding:6px 0}
+.sw input{width:22px;height:22px;margin-top:2px;accent-color:var(--red);flex:none}
+.sw span small{display:block;color:var(--mute);font-size:13px}
+.key{display:inline-block;width:56px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--red),#fff);vertical-align:middle;margin:0 4px}
+.sl{display:grid;gap:4px;margin-top:10px}
+.sl label{display:flex;justify-content:space-between;font-size:15px}
+.sl input{width:100%;accent-color:var(--red);height:28px}
+.sl small{color:var(--mute);font-size:13px}
+.deep{background:var(--deep)}
+.tele{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){.tele{grid-template-columns:minmax(0,1fr) 320px}}
+#teleBox,.chart{position:relative}
+.chart svg{display:block;width:100%;touch-action:pan-y}
+.chart .cap{font-size:14px;color:var(--mute);margin:0 0 4px}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;line-height:1.5;white-space:nowrap;opacity:0;transition:opacity .1s;z-index:2}
+.tip b{font-size:15px;color:var(--ink)}
+.tip span{color:var(--mute)}
+.empty{color:var(--mute);font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:400;font-size:13px}
+td{font-variant-numeric:tabular-nums}
+.log{display:grid;gap:7px;margin-top:22px}
+.log .r{display:grid;grid-template-columns:4.6em minmax(0,1fr) 4.4em;gap:10px;align-items:center;font-size:14px;color:var(--mute)}
+.log .bar{height:12px;border-radius:0 4px 4px 0;background:rgba(255,255,255,.06)}
+.log .bar i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--red)}
+.log .r b{color:var(--ink);text-align:right;font-weight:600}
+.steps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 18px;padding:0;list-style:none}
+.steps li{background:var(--panel);border-radius:8px;padding:8px 12px;font-size:15px}
+.steps li b{color:var(--red)}
+.steps li.arrow{background:none;padding:0;color:var(--mute)}
+.facts{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:760px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.facts p{color:var(--mute)}
+.facts p b{color:var(--ink)}
+.two{display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+ul.try{margin:0;padding-left:1.2em;color:var(--mute)}
+ul.try li{margin-bottom:8px}
+ul.try b{color:var(--ink)}
+code{background:var(--panel);padding:1px 6px;border-radius:5px;font-size:.92em;overflow-wrap:anywhere}
+footer{color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){.banner,.tip{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap">
+    <h1>AI 포뮬러 타임어택</h1>
+    <p>신경망으로 운전하는 레이스카 50대가 동시에 달리고, 가장 빠른 차의 두뇌가 복제와 돌연변이를 거쳐 다음 세대로 이어집니다. 이번 게임엔 이론상 최적이 없어서, 기록이 어디까지 내려갈지 아무도 몰라요.</p>
+  </div>
+</header>
+
+<main class="band stage">
+  <section aria-label="서킷">
+    <div class="screen">
+      <canvas id="cv" aria-label="위에서 내려다본 서킷과 레이스카들"></canvas>
+      <div class="hud"><span class="tag" id="hudMode">대기 중</span><span class="tag" id="hudInfo">출발선에서 한 바퀴 돌아오는 시간</span></div>
+      <div class="clock t" id="clock">0.000</div>
+      <div class="banner" id="banner"></div>
+    </div>
+    <div class="pad" id="pad" hidden>
+      <button id="padL" aria-label="왼쪽">◀</button>
+      <button id="padR" aria-label="오른쪽">▶</button>
+      <button id="padB" class="brk">브레이크</button>
+      <button id="padG" class="gas">가속</button>
+    </div>
+    <div class="controls">
+      <button id="train" class="primary">AI 학습 시작</button>
+      <div class="seg" role="group" aria-label="학습 속도">
+        <button id="sp1" data-speed="1" aria-pressed="false">1배속</button>
+        <button id="sp8" data-speed="8" aria-pressed="true">8배속</button>
+        <button id="spT" data-speed="turbo" aria-pressed="false">터보</button>
+      </div>
+      <button id="replay" disabled>베스트 랩 리플레이</button>
+      <button id="drive">내가 달리기</button>
+      <button id="reset">AI 초기화</button>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card lap">
+      <div class="ai"><span>AI 베스트 랩<small id="lapGen">초 단위, 1초 = 60프레임</small></span><b class="t" id="lapAi">–</b></div>
+      <div>내 베스트 랩<b class="t" id="lapMe">–</b></div>
+      <div>이론상 최적<span>아무도 몰라요</span></div>
+      <div class="stats">
+        <div>세대<b class="t" id="stGen">0</b></div>
+        <div>이번 세대 완주<b class="t" id="stFin">–</b></div>
+        <div>선두 km/h<b class="t" id="stSpd">0</b></div>
+      </div>
+    </div>
+    <div class="card">
+      <label class="sw"><input type="checkbox" id="line" checked><span>레이싱 라인 보기<small>느림<i class="key"></i>빠름</small></span></label>
+      <label class="sw"><input type="checkbox" id="rays"><span>센서 보기<small>선두 차가 보는 벽까지 거리 7개</small></span></label>
+      <div class="sl">
+        <label for="sigma">돌연변이 크기 σ <span id="sigmaV" class="t">0.25</span></label>
+        <input type="range" id="sigma" min="0.02" max="0.8" step="0.01" value="0.25">
+      </div>
+      <div class="sl">
+        <label for="size">한 세대 차 대수 <span id="sizeV" class="t">50</span></label>
+        <input type="range" id="size" min="10" max="100" step="10" value="50">
+        <small>다음 세대부터 적용돼요.</small>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<section class="band deep">
+  <div class="wrap tele">
+    <div>
+      <h2>베스트 랩 텔레메트리</h2>
+      <div id="teleEmpty" class="empty">AI가 한 바퀴를 완주하면 속도와 페달 기록이 여기에 그려져요.</div>
+      <div id="teleBox" hidden>
+        <div class="chart">
+          <p class="cap">속도 (km/h), 랩 진행률별</p>
+          <svg id="chSpeed" height="190" tabindex="0" aria-label="베스트 랩 속도 그래프"></svg>
+        </div>
+        <div class="chart">
+          <p class="cap">페달: 위는 가속, 아래는 브레이크</p>
+          <svg id="chPedal" height="110" aria-label="베스트 랩 페달 그래프"></svg>
+        </div>
+        <div class="tip" id="tip"></div>
+        <p class="hint">그래프 위에 손가락이나 마우스를 올리면 서킷 위에 그 지점이 표시돼요.</p>
+      </div>
+    </div>
+    <div>
+      <h3>섹터 기록</h3>
+      <table id="sectors"><thead><tr><th>구간</th><th>시간</th><th>최고 km/h</th><th>최저 km/h</th></tr></thead><tbody><tr><td colspan="4" class="empty">기록 없음</td></tr></tbody></table>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Q표 대신 신경망, 학습 대신 진화</h2>
+    <ul class="steps">
+      <li><b>센서 7개</b>와 속도</li><li class="arrow">→</li>
+      <li><b>신경망</b>: 뉴런 10개, 가중치 112개</li><li class="arrow">→</li>
+      <li><b>핸들</b>과 <b>페달</b></li>
+    </ul>
+    <ul class="steps">
+      <li>50대 동시 출발</li><li class="arrow">→</li>
+      <li><b>점수</b>: 완주 못 하면 간 거리, 완주하면 랩타임</li><li class="arrow">→</li>
+      <li><b>상위 8대</b> 그대로 생존</li><li class="arrow">→</li>
+      <li>둘씩 섞고 <b>돌연변이</b>해서 나머지 채우기</li><li class="arrow">→</li>
+      <li>다음 세대</li>
+    </ul>
+    <div class="facts">
+      <div>
+        <h3>왜 Q표를 못 쓰나</h3>
+        <p>스피드러너는 칸 위치와 낙하 속도뿐이라 상태가 3,840개였어요. 여기선 위치, 방향, 속도가 전부 <b>연속값</b>이라 상태가 사실상 무한해요. 그래서 표 대신 <b>센서 값을 받아 핸들과 페달을 내놓는 함수</b>, 즉 신경망을 정책으로 써요.</p>
+      </div>
+      <div>
+        <h3>진화도 강화학습일까</h3>
+        <p>"환경 안에서 보상을 최대로 만드는 정책 찾기"라는 문제는 똑같고, 푸는 방법이 달라요. 미분 없이 <b>잘 달린 두뇌를 복제하고 조금씩 흔드는</b> 방식이에요. 2017년 OpenAI와 Uber AI가 이런 진화 방식으로도 아타리 게임 같은 강화학습 문제를 풀 수 있다는 걸 보였어요. 파이썬에서 많이 쓰는 PPO는 같은 일을 기울기로 해요.</p>
+      </div>
+      <div>
+        <h3>이론상 최적이 없는 게임</h3>
+        <p>스피드러너는 상태가 유한해서 BFS로 정답(38프레임)을 증명할 수 있었어요. 이 게임은 그게 불가능해요. 그래서 진짜 TAS처럼 <b>기록이 계속 깨질 수 있고</b>, 초기화할 때마다 AI가 조금씩 다른 라인과 다른 기록을 찾아요.</p>
+      </div>
+      <div>
+        <h3>레이싱 라인은 저절로 생겨요</h3>
+        <p>아무도 "코너는 바깥에서 들어가서 안쪽을 찍고 다시 바깥으로"라고 가르치지 않았어요. 빠를수록 크게 돌아야 하는 물리 때문에, 빨리 달린 차가 살아남다 보면 <b>브레이크 지점과 아웃-인-아웃 라인</b>이 저절로 나타나요. 레이싱 라인을 켜고 세대가 지날수록 어떻게 바뀌는지 보세요.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band deep">
+  <div class="wrap two">
+    <div>
+      <h2>직접 실험해 볼 것</h2>
+      <ul class="try" id="tryList">
+        <li><b>σ를 0.05로</b> 낮추고 초기화해 보세요. 변화가 너무 작아서 18초대에서 오래 막히기 쉬워요. 반대로 <b>0.8</b>까지 올려도 의외로 잘 배워요.</li>
+        <li><b>차 대수를 10대로</b> 줄여 보세요. 한 세대는 빨리 끝나지만 첫 완주까지 세대가 몇 배 더 걸리고, 같은 시간을 써도 기록이 더 나빠요.</li>
+        <li><b>센서 보기</b>를 켜고 1배속으로 보세요. 코너 앞에서 앞쪽 센서가 짧아질 때 브레이크를 밟아요.</li>
+        <li><b>내가 달리기</b>로 AI 고스트와 붙어 보세요. ↑ 가속, ↓ 브레이크, ← → 핸들이에요.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>다음 단계</h2>
+      <p class="hint" style="font-size:15px">서킷은 <code>engine.js</code>의 <code>POINTS</code> 배열(중심선 조종점)을 고치면 바뀌어요. 차 성능은 <code>VMAX</code>, <code>GRIP</code>, <code>BRAKE</code>로 조절해요.</p>
+      <p class="hint" style="font-size:15px">진짜 레이싱 게임에 붙이려면 화면 픽셀이나 게임 메모리를 입력으로 받는 환경을 만들고, 파이썬 Stable-Baselines3의 PPO로 학습하는 게 다음 단계예요.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap">서킷, 차, 물리 모두 이 페이지를 위해 만든 오리지널이에요. 실제 레이싱 대회, 팀, 서킷과는 관계없어요. AI는 초기화할 때마다 다른 무작위 두뇌로 시작해요.</div></footer>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
